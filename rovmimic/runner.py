@@ -70,6 +70,8 @@ class ROVRunnerCfg(SuperMimicRunnerCfg):
   slot_mix: dict[str, float] = field(default_factory=lambda: {"motion": 1.0})
   wm_init: str | None = None
   """本地 world_model.pt（如 tools/fit_wm_refs.py 的输出），用来初始化世界模型（含输入归一化统计）。"""
+  warm_start: Path | None = None
+  """从已有快照的网络权重开始新一轮训练。优化器、采样器、回放缓存和步数重新初始化。"""
   max_iterations: int = 50_000
   """真实步数（所有环境各走一步算一次）。4096 环境时约 2 万次更新，A6000 上约 9 小时。"""
   snapshot_interval: int = 5000
@@ -89,6 +91,10 @@ class ROVRunner(SuperMimicRunner):
     self._sim_context = wm.sim_context
     self._num_goals = wm.num_goals
     self._num_actions = wm.num_actions
+    if self.cfg.warm_start is not None:
+      if self.cfg.wm_init is not None or self.cfg.wandb_run_path is not None:
+        raise ValueError("warm_start already supplies the world model; choose one initialization source")
+      wm.load_bundle(torch.load(self.cfg.warm_start / "world_model.pt", map_location=self.device, weights_only=True))
     if self.cfg.wandb_run_path is not None:
       SMR.load_wandb_checkpoint(self.cfg.wandb_run_path, wm, self.device)
     if self.cfg.wm_init is not None:
@@ -149,6 +155,11 @@ class ROVRunner(SuperMimicRunner):
     critic = build_mlp(critic_dim, cfg.critic_hidden_dims, output_dim=1).to(self.device)
     print(f"[INFO] actor: obs {rep.proprio_obs_dim(self._num_actions)} + goal {task.goal_dim}; critic: {critic_dim}")
     policy_cfg = cfg.policy
+    if cfg.warm_start is not None:
+      actor.load_state_dict(torch.load(cfg.warm_start / "actor.pt", map_location=self.device, weights_only=True))
+      if isinstance(policy_cfg, ActorCriticPolicyLearnerCfg):
+        critic.load_state_dict(torch.load(cfg.warm_start / "critic.pt", map_location=self.device, weights_only=True))
+      print(f"[INFO] Warm start from {cfg.warm_start}; new optimizers, replay buffer and step counter")
     self.wm_env = ROVWorldModelEnv(dynamics=self._dynamics, representation=rep, env=self.env,
                                    batch_size=policy_cfg.batch_size, replay_buffer=self.replay_buffer,
                                    task_specs=[task], history_length=cfg.history_length,

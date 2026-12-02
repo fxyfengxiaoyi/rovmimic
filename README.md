@@ -6,6 +6,8 @@
 
 | 文档 | 内容 |
 |---|---|
+| [权重使用说明](readme/USAGE.md) | 25k 演示权重、CPU 推理、Stonefish 闭环评估、从快照热启动训练 |
+| [数据集说明](readme/DATASET.md) | USIM 来源、参考轨迹、训练与测试划分、获取与重建 |
 | `readme/pipeline.md` | **方法 pipeline**：每个部件的输入输出、训练和推理流程、批量规模和实测耗时 |
 | `readme/first_run.md` | **第一轮训练说明**：配置、步骤、监控、评估、验收标准、出问题怎么办 |
 | `readme/system_overview.md` | 机器人系统构成、参考轨迹、世界模型设计和理由 |
@@ -43,7 +45,7 @@ data/usim_lowdim  data/refs  data/runs  data/eval
 ## 2. 安装（新机器，按顺序执行）
 
 ```bash
-git clone <本仓库地址> rovmimic && cd rovmimic
+git clone https://github.com/fxyfengxiaoyi/rovmimic.git && cd rovmimic
 
 bash scripts/fetch_deps.sh        # 按固定版本拉 supermimic、mjlab_research、stonefish、u0env（都是公开仓库）
 bash scripts/create_env.sh        # conda 环境 rovmimic：Python 3.13 + torch 2.14.1 + 上游包 + scripts/requirements.txt
@@ -51,7 +53,7 @@ bash scripts/create_env.sh        # conda 环境 rovmimic：Python 3.13 + torch 
 bash scripts/build_stonefish.sh   # conda 环境 stonefish（编译器 + C++ 库，运行时也要用，不能删）；编 Stonefish 和 sfenv
 #   系统 libstdc++ 较旧时（如 Ubuntu 22.04）它会自动给 rovmimic 环境设 LD_PRELOAD，见脚本末尾；之后要重新 conda activate
 bash scripts/fetch_alpha5_meshes.sh --i-have-reach-license   # Alpha5 网格，见下面的许可说明
-#   有打包好的数据（第 3 节）时，先解压数据包，再用包里的网格，不用联网：
+#   已有本组授权的本地网格副本时，可使用离线选项：
 #   bash scripts/fetch_alpha5_meshes.sh --i-have-reach-license --from data/alpha5
 ```
 
@@ -63,6 +65,8 @@ Stonefish 按网格几何算臂段的质心和惯量，网格不同动力学就�
 
 ## 3. 数据
 
+接收项目权重后，可直接解压配套参考轨迹包。文件名、目录和从 USIM 重新生成的方法见[数据集说明](readme/DATASET.md)。
+
 ```bash
 bash scripts/prepare_data.sh      # 下载 USIM 低维部分（约 220 MB），生成训练 / 测试参考轨迹（约 1.7 GB，几分钟）
 ```
@@ -70,7 +74,7 @@ bash scripts/prepare_data.sh      # 下载 USIM 低维部分（约 220 MB），�
 参考轨迹生成是确定性的，开发机上与 `rovmimic` 环境里重新生成的结果逐字节相同。
 结果：`data/refs/usim_train_v1`（3469 条片段，38.5 h）和 `data/refs/usim_test_v1`（1037 条，11.5 h）。
 
-**拿到了打包好的数据时**（`rovmimic_data_v1.tar.zst`，由开发机的 `scripts/pack_data.sh` 生成）就不用跑上面的脚本，直接解压到仓库根目录：
+**组内旧版离线包，仅限内部授权使用，禁止上传云盘或对外分发。** 已有本地副本时（`rovmimic_data_v1.tar.zst`，由开发机的 `scripts/pack_data.sh` 生成）就不用跑上面的脚本，直接解压到仓库根目录：
 
 ```bash
 sha256sum -c rovmimic_data_v1.tar.zst.sha256                  # 在压缩包所在目录，核对传输是否完整
@@ -115,7 +119,7 @@ OMP_NUM_THREADS=1 CUDA_VISIBLE_DEVICES=0 nohup python -I rovmimic/train.py > dat
 - `config.json`：完整配置，推理和评估按它重建网络。
 
 W&B 默认离线；训练过程用 `python -I tools/plot_train_log.py data/runs/train_first.log` 画曲线。
-训练不能从中断处续跑，中断了只能重新开始。
+从已有快照继续优化时，使用 `--runner.warm-start` 加载策略、世界模型和价值网络。优化器、回放缓存和计步从头初始化。完整命令见[权重使用说明](readme/USAGE.md)。
 
 ## 6. 评估和可视化
 

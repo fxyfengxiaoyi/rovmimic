@@ -153,7 +153,7 @@ python -I rovmimic/policy.py export $F --onnx
 | `Loss/*` 不降，或出现 NaN | 世界模型学不动 | 停下汇报，附 `train_first.png` |
 | 想象回报涨、真实回报不涨 | 策略在利用世界模型的误差 | 汇报 `Loss/*` 和 `Termination/*` 曲线；可以试降学习率：`--runner.wm.lr 1e-4 runner.policy:actor-critic --runner.policy.lr 1e-4` |
 | `hull` 失败占多数 | 机械臂撞艇体 | 汇报 `Reward/hull`、`Termination/hull` 曲线和几段视频 |
-| 训练中断 | — | 不能续跑，只能重新开始 |
+| 训练中断 | — | 从最后完成写入的快照热启动新运行；优化器、回放缓存和步数重新初始化。见[权重使用说明](USAGE.md) |
 | `import sfenv` 报 `GLIBCXX_3.4.xx not found` | 系统 libstdc++ 太旧（如 Ubuntu 22.04），torch 先加载了它 | 重跑 `scripts/build_stonefish.sh`，它会检测并给 rovmimic 环境设 `LD_PRELOAD`；之后重新 `conda activate rovmimic` |
 
 命令行注意：

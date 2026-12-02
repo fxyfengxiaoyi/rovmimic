@@ -42,6 +42,10 @@ def main(cfg: TrainConfig) -> None:
     configure_torch_backends()
   cfg.env.refs_dir = str((WS / cfg.env.refs_dir).resolve()) if not Path(cfg.env.refs_dir).is_absolute() \
     else cfg.env.refs_dir
+  if cfg.runner.warm_start is not None:
+    cfg.runner.warm_start = cfg.runner.warm_start.resolve()
+  if cfg.runner.wm_init is not None:
+    cfg.runner.wm_init = str(Path(cfg.runner.wm_init).resolve())
   Path(cfg.run_root).mkdir(parents=True, exist_ok=True)
   os.environ.setdefault("WANDB_DIR", cfg.run_root)
   env = StonefishTrackingEnv(cfg.env, cfg.device)
